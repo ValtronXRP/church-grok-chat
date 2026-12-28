@@ -151,6 +151,22 @@ app.use((req, res, next) => {
   next();
 });
 
+// Send visitor page loads to Pastor Bob's own app (his voice). Temporary 302 so
+// browsers don't cache it and it's easy to undo. Owner bypass: add ?stay=1.
+// Only these exact pages redirect; /api/* (incl. Alexa), /token, analytics
+// (/chat.html/a), /questions-dashboard, /health and static assets are untouched.
+const NEW_APP_URL = 'https://ask-pastor-bob.up.railway.app/';
+const REDIRECTED_PAGES = new Set(['/', '/chat.html', '/bio', '/bio.html']);
+app.use((req, res, next) => {
+  if ((req.method !== 'GET' && req.method !== 'HEAD') || !REDIRECTED_PAGES.has(req.path)) return next();
+  if (req.query.stay === '1') {
+    // Keep the bypass when the root forwards to chat.html
+    if (req.path === '/') return res.redirect('/chat.html?stay=1');
+    return next();
+  }
+  res.redirect(302, NEW_APP_URL);
+});
+
 app.use(express.static('public'));
 
 // Redirect root to chat.html
