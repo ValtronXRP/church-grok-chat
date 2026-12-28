@@ -315,14 +315,14 @@ async def _search_reranker(query, n=10):
                         if '→' in text:
                             continue
                         website_results.append(f"[{page}] ({url}):\n{text[:400]}")
-                    return results, website_results, True
+                    return results, website_results
                 else:
                     body = await response.text()
                     log(f"Reranker error {response.status}: {body[:200]}")
-                    return [], [], False
+                    return [], []
     except Exception as e:
         log(f"Search error: {e}")
-        return [], [], False
+        return [], []
 
 
 _room_ref = None
@@ -355,7 +355,7 @@ async def _debounced_question(transcript):
     try:
         log(f"SEARCHING for: {transcript[:80]}")
         await _send_data_message("user_transcript", {"text": transcript})
-        results, website_results, search_ok = await _search_reranker(transcript)
+        results, website_results = await _search_reranker(transcript)
 
         if results or website_results:
             context_text = "\n\n".join(results[:3])
@@ -399,29 +399,14 @@ async def _debounced_question(transcript):
                 except Exception as e:
                     log(f"generate_reply error: {e}")
         else:
-            if search_ok:
-                log("Search returned 0 results, generating fallback reply")
-                fallback_source = "fallback"
-                fallback_opening = (
-                    f"No specific teaching from Pastor Bob was found for this question. "
-                    f"Begin your answer with exactly this disclaimer: 'I don't have a specific teaching from Pastor Bob on that topic, but from a general Calvary Chapel perspective...' "
-                )
-            else:
-                # The search itself failed (reranker/database error) — we don't know whether
-                # Pastor Bob taught on this, so don't claim he hasn't.
-                log("Search FAILED, generating fallback reply without 'no teaching' claim")
-                fallback_source = "search_error"
-                fallback_opening = (
-                    f"Pastor Bob's sermon library could not be reached just now. "
-                    f"Do NOT say Pastor Bob has no teaching on this and do NOT claim to quote him. "
-                    f"Begin with: 'From a Calvary Chapel perspective...' "
-                )
-            _pending_log = {"question": transcript, "answer_source": fallback_source}
+            log("Search returned 0 results, generating fallback reply")
+            _pending_log = {"question": transcript, "answer_source": "fallback"}
             try:
                 await _session_ref.generate_reply(
                     instructions=(
                         f"You are APB, voice assistant for Calvary Chapel East Anaheim. "
-                        f"{fallback_opening}"
+                        f"No specific teaching from Pastor Bob was found for this question. "
+                        f"Begin your answer with exactly this disclaimer: 'I don't have a specific teaching from Pastor Bob on that topic, but from a general Calvary Chapel perspective...' "
                         f"Then give a brief, biblically sound answer consistent with Calvary Chapel evangelical teaching. "
                         f"Keep the total response to 3-5 sentences. "
                         f"NEVER present the answer as Pastor Bob's specific teaching.\n\n"
