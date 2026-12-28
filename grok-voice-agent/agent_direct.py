@@ -529,21 +529,6 @@ async def entrypoint(ctx: JobContext):
             except Exception as e:
                 logger.error(f"Error in conversation_item_added: {e}")
 
-        @session.on("speech_created")
-        def on_speech_created(event):
-            # xAI's realtime model answers on its own after each user turn (it ignores
-            # create_response=False), before our sermon search finishes. That caused two
-            # spoken answers per question. Only speech we start ourselves via
-            # session.generate_reply (greeting + _debounced_question) is user_initiated;
-            # drop anything the model started on its own before it plays.
-            if getattr(event, "user_initiated", True):
-                return
-            try:
-                event.speech_handle.interrupt(force=True)
-                log("Dropped model-initiated reply")
-            except Exception as e:
-                log(f"Could not drop model-initiated reply: {e}")
-
         @session.on("user_input_transcribed")
         def on_user_input(event):
             if not event.is_final:
